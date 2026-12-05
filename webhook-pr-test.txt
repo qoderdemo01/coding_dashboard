@@ -1,0 +1,1 @@
+GitHub pull_request.opened webhook smoke test; no application behavior changes.
