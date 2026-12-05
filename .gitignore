@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Runtime data (SQLite databases, generated state)
+runtime/
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment / credentials
+.env
+.env.*
+!.env.example
+*.pem
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Test coverage
+coverage/

@@ -1,0 +1,11 @@
+{
+  "name": "feedback-diagnosis-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check public/app.js && node --check public/markdown.js && node --check src/server.js && node --check src/actions.js && node --check src/store.js && node --check src/waker-adapter.js && node --check src/user-identity.js && node --check src/feedback-live.js && node --check src/email-drafts.js && node --check src/app.js"
+  }
+}

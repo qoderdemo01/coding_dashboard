@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feedback 诊断工作台</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">
+      <p class="eyebrow">Qoder Feedback</p>
+      <h1>问题诊断工作台</h1>
+    </div>
+    <div id="snapshot-banner" class="snapshot-banner" role="status" aria-live="polite" hidden></div>
+    <button id="open-settings" class="icon-button settings-button" title="设置" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.96 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15 1.7 1.7 0 0 0 3.07 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.96a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3.07V3h4v.08A1.7 1.7 0 0 0 15.04 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.16.6.7 1 1.53 1H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"></path></svg>
+    </button>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <div class="sidebar-heading">
+        <div>
+          <h2>未处理问题</h2>
+          <span id="issue-count" class="muted">0 项</span>
+        </div>
+        <button id="refresh-button" class="icon-button" title="刷新">↻</button>
+      </div>
+      <input id="issue-search" class="search" type="search" placeholder="搜索用户/问题 ID、描述或产品">
+      <label id="project-filter-label" class="project-filter" hidden>项目
+        <select id="project-filter" aria-label="按项目筛选"><option value="">全部项目</option></select>
+      </label>
+      <div id="issue-list" class="issue-list"></div>
+    </aside>
+
+    <section class="content">
+      <div class="detail-scroll">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-icon">⌁</div>
+          <h2>选择一个任务开始诊断</h2>
+          <p>查看诊断、修复和评审结果；按来源提供可选功能。</p>
+        </div>
+
+        <div id="issue-detail" hidden>
+        <section class="issue-header">
+          <div>
+            <p class="eyebrow">当前 Issue</p>
+            <div class="issue-title-row">
+              <h2 id="detail-description" tabindex="0" aria-describedby="markdown-hover"></h2>
+              <span id="live-issue-status" class="issue-status" hidden></span>
+              <button id="sync-issue" class="secondary-button sync-issue-button" title="重新读取 Feedback 实时状态" aria-label="刷新 Issue 实时状态">↻ 刷新状态</button>
+            </div>
+            <div id="detail-meta" class="meta-row"></div>
+            <div class="processing-status task-processing-status">
+              <span id="active-task-indicator" class="active-task-indicator" hidden></span>
+              <p id="active-task-session" class="active-task-session" hidden></p>
+            </div>
+            <p id="bridge-verification-hint" class="section-hint" hidden>worker_reported：结果仅由 Waker 上报，不代表 MR 已合入或已发布；内部验收不表示源任务已关闭。</p>
+          </div>
+        </section>
+
+        <nav id="pipeline-bar" class="pipeline-bar" aria-label="处理流程">
+          <button type="button" class="pipeline-node" data-stage="intake"><span class="pipeline-node-index">01</span><span class="pipeline-node-copy"><span class="pipeline-node-name">开始</span><span class="pipeline-node-status" id="stage-intake-status"></span></span></button>
+          <span class="pipeline-arrow" aria-hidden="true">→</span>
+          <button type="button" class="pipeline-node" data-stage="diagnosis"><span class="pipeline-node-index">02</span><span class="pipeline-node-copy"><span class="pipeline-node-name">诊断</span><span class="pipeline-node-status" id="stage-diagnosis-status"></span></span></button>
+          <span class="pipeline-arrow" aria-hidden="true">→</span>
+          <button type="button" class="pipeline-node" data-stage="bugfix"><span class="pipeline-node-index">03</span><span class="pipeline-node-copy"><span class="pipeline-node-name">Bugfix</span><span class="pipeline-node-status" id="stage-bugfix-status"></span></span></button>
+          <span class="pipeline-arrow" aria-hidden="true">→</span>
+          <button type="button" class="pipeline-node" data-stage="cr"><span class="pipeline-node-index">04</span><span class="pipeline-node-copy"><span class="pipeline-node-name">CR</span><span class="pipeline-node-status" id="stage-cr-status"></span></span></button>
+          <span class="pipeline-arrow" aria-hidden="true">→</span>
+          <button type="button" class="pipeline-node" data-stage="done"><span class="pipeline-node-index">05</span><span class="pipeline-node-copy"><span class="pipeline-node-name">结束</span><span class="pipeline-node-status" id="stage-done-status"></span></span></button>
+        </nav>
+
+        <div id="panel-intake" class="stage-panel">
+        <section class="card intake-card">
+          <div class="section-heading">
+            <div><span class="section-index">01</span><h3 id="intake-title">原始 Feedback 与处理入口</h3></div>
+            <div class="diagnosis-controls">
+              <button id="toggle-ai-analysis" class="secondary-button" aria-expanded="true">收起 AI 预分析</button>
+              <button class="secondary-button" data-action="diagnose_issue">发起诊断</button>
+            </div>
+          </div>
+          <div id="ai-analysis-panel" class="ai-analysis-panel">
+            <div class="ai-analysis-header">
+              <span class="eyebrow">Feedback AI · 结论待核验</span>
+            </div>
+            <article id="ai-report-inline" class="ai-report markdown-body">
+              <p class="muted">正在加载 AI 预分析…</p>
+            </article>
+          </div>
+        </section>
+
+        <div id="similar-section" class="two-columns">
+          <section class="card">
+            <div class="section-heading"><div><span class="section-index">02</span><h3>当前用户相似问题</h3></div></div>
+            <div id="similar-current"></div>
+          </section>
+          <section class="card">
+            <div class="section-heading"><div><span class="section-index">03</span><h3>其他用户相似问题</h3></div></div>
+            <div id="similar-other"></div>
+          </section>
+        </div>
+
+        <section class="card email-card">
+          <div class="section-heading">
+            <div><span class="section-index">04</span><h3>分类与客户邮件</h3></div>
+            <div class="email-toolbar">
+              <button id="generate-email" class="secondary-button">重新生成草稿</button>
+              <div class="action-entry">
+                <select id="action-select" aria-label="选择后续处理动作">
+                  <option value="reply_email">回复并完结</option>
+                  <option value="close_as_duplicate">标记为重复并关闭</option>
+                  <option value="close_dws">钉钉沟通后关闭</option>
+                </select>
+                <button id="open-selected-action" class="primary-button" disabled>执行</button>
+              </div>
+            </div>
+          </div>
+          <div class="category-label-row">
+            <label class="field-label" for="category">问题分类</label>
+            <span id="category-source" class="section-hint">人工选择</span>
+          </div>
+          <select id="category"></select>
+          <label class="field-label" for="email-subject">邮件标题</label>
+          <input id="email-subject" maxlength="500">
+          <label class="field-label" for="email-body">邮件正文</label>
+          <textarea id="email-body" rows="12"></textarea>
+          <p id="editor-state" class="section-hint">草稿仅在当前页面编辑，确认动作后才会交给 Waker。</p>
+        </section>
+        </div>
+
+        <section id="panel-diagnosis" class="stage-panel card diagnosis-card" hidden>
+          <div class="section-heading">
+            <div><span class="section-index">D</span><h3>最近一次诊断结果</h3><span id="diagnosis-status" class="status-pill"></span></div>
+            <div class="diagnosis-controls">
+              <a id="open-diagnosis-session" class="secondary-button diagnosis-session-link" target="_blank" rel="noopener noreferrer" hidden>打开诊断会话 ↗</a>
+              <button id="goto-bugfix" class="primary-button" title="基于诊断结果下发修复任务">修复客户问题</button>
+            </div>
+          </div>
+          <div id="diagnosis-content"></div>
+        </section>
+
+        <section id="panel-bugfix" class="stage-panel card" hidden>
+          <div class="section-heading">
+            <div><span class="section-index">B</span><h3>最近一次 Bugfix</h3><span id="bugfix-stage-status" class="status-pill"></span></div>
+            <div class="diagnosis-controls">
+              <a id="open-bugfix-session" class="secondary-button diagnosis-session-link bugfix-session-link" target="_blank" rel="noopener noreferrer" hidden>打开修复会话 ↗</a>
+              <button id="bugfix-primary-action" class="secondary-button" data-action="dispatch_bugfix">下发修复任务</button>
+            </div>
+          </div>
+          <div id="bugfix-content"></div>
+        </section>
+
+        <section id="panel-cr" class="stage-panel card" hidden>
+          <div class="section-heading">
+            <div><span class="section-index">C</span><h3>最近一次代码评审</h3><span id="cr-stage-status" class="status-pill"></span></div>
+            <div class="diagnosis-controls">
+              <a id="open-cr-session" class="secondary-button diagnosis-session-link" target="_blank" rel="noopener noreferrer" hidden>打开 CR 会话 ↗</a>
+              <button class="secondary-button" data-action="dispatch_cr">发起代码评审</button>
+            </div>
+          </div>
+          <div id="cr-content"></div>
+          <div class="cr-history-block"><h4>历史 CR（按时间倒序）</h4><div id="cr-history"></div></div>
+        </section>
+
+        <section id="panel-done" class="stage-panel card" hidden>
+          <div class="section-heading">
+            <div><span class="section-index">E</span><h3>结束与回执</h3><span id="done-stage-status" class="status-pill"></span></div>
+            <button id="accept-task" type="button" class="primary-button" data-action="accept_task" hidden>人工验收任务</button>
+          </div>
+          <div id="done-content"></div>
+        </section>
+
+        <section id="action-result" class="card action-result" hidden></section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog">
+    <form method="dialog" class="dialog-shell">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">执行前确认</p><h2 id="confirm-title"></h2></div>
+        <button value="cancel" class="icon-button" aria-label="关闭">×</button>
+      </div>
+      <div id="confirm-content" class="confirm-content"></div>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary-button">取消</button>
+        <button id="confirm-action" type="button" class="primary-button">确认交给 Waker 执行</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="duplicate-dialog">
+    <form method="dialog" class="dialog-shell">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">标记为重复并关闭</p><h2>指定重复目标 Issue</h2></div>
+        <button value="cancel" class="icon-button" aria-label="关闭">×</button>
+      </div>
+      <label class="field-label" for="duplicate-target-id">目标 Issue ID</label>
+      <input id="duplicate-target-id" maxlength="32" autocomplete="off" placeholder="请输入完整的 32 位 Issue ID">
+      <p class="section-hint duplicate-target-hint">仅关闭当前 Issue，并在无需回复原因中引用目标 ID；不发送邮件，不修改或完结目标 Issue。</p>
+      <p id="duplicate-target-error" class="form-error" hidden></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary-button">取消</button>
+        <button id="duplicate-preview" type="button" class="primary-button">核验并预览</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="draft-input-dialog">
+    <form method="dialog" class="dialog-shell">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">重新生成草稿</p><h2>输入核心处理内容（可选）</h2></div>
+        <button value="cancel" class="icon-button" aria-label="关闭">×</button>
+      </div>
+      <label class="field-label" for="draft-core-content">核心处理内容</label>
+      <textarea id="draft-core-content" rows="9" placeholder="输入你希望传达给客户的要点，例如问题影响、处理建议、编号步骤等。留空则由模型基于现有诊断信息自动生成。"></textarea>
+      <p class="section-hint">模型会把你的核心内容与当前诊断信息组装成完整标准邮件草稿；生成后仍可在页面编辑，不会自动发送。</p>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary-button">取消</button>
+        <button id="confirm-draft-input" type="button" class="primary-button">生成草稿</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="ai-dialog" class="wide-dialog">
+    <form method="dialog" class="dialog-shell">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">Feedback AI · 结论待核验</p><h2>已有 AI 预分析</h2></div>
+        <button value="cancel" class="icon-button" aria-label="关闭">×</button>
+      </div>
+      <article id="ai-report" class="ai-report markdown-body"></article>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog">
+    <form method="dialog" class="dialog-shell">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">流程设置</p><h2>Bugfix / CR 配置</h2></div>
+        <button value="cancel" class="icon-button" aria-label="关闭">×</button>
+      </div>
+      <div id="legacy-settings">
+      <label class="field-label" for="setting-base-branch">Bugfix 目标基础分支（bugfix_base_branch）</label>
+      <input id="setting-base-branch" maxlength="200" placeholder="main">
+      <p class="section-hint">Bugfix Waker 基于该分支新建修复分支；push 与 MR 操作仍须独立满足权限和门禁，不合入。</p>
+      <label class="field-label" for="setting-cr-waker">CR Waker ID</label>
+      <input id="setting-cr-waker" maxlength="12" placeholder="a0dfb461ea0e">
+      <label class="field-label" for="setting-notify-work-no">默认钉钉通知接收人工号</label>
+      <input id="setting-notify-work-no" maxlength="20" placeholder="400394">
+      <p class="section-hint">CR 未阻塞时可单独通知 MR 评审人；其余通知默认发给该工号。</p>
+      </div>
+      <div id="project-settings" hidden>
+        <div class="project-settings-heading">
+          <label class="field-label" for="setting-project">切换项目</label>
+          <button id="new-project" type="button" class="secondary-button">新建项目</button>
+        </div>
+        <select id="setting-project" aria-label="选择要配置的项目"></select>
+        <label class="field-label" for="project-name">项目名称</label>
+        <input id="project-name" maxlength="200">
+        <div class="settings-grid">
+          <label class="field-label">来源<select id="project-source-type"><option value="manual">Manual</option><option value="feedback">Feedback</option><option value="github">GitHub</option><option value="gitlab">GitLab</option><option value="aone">Aone</option></select></label>
+          <label class="field-label">来源实例<input id="project-source-instance" maxlength="200"></label>
+        </div>
+        <label class="field-label" for="project-source-scope">来源范围（scope）</label>
+        <input id="project-source-scope" maxlength="500">
+        <p class="section-hint">来源身份创建后不可更改；新任务由采集 Waker 上报，此处不会启动业务。</p>
+        <div id="feedback-features" class="settings-checks">
+          <label><input id="project-customer-reply" type="checkbox">Feedback 客户回复（仅启用入口，不自动发邮件）</label>
+          <label><input id="project-ai-analysis" type="checkbox">Feedback AI 预分析</label>
+        </div>
+        <label class="field-label" for="project-repo-url">Repository URL</label>
+        <input id="project-repo-url" maxlength="2000" placeholder="HTTPS 仓库地址">
+        <label class="field-label" for="project-ref">项目引用（projectRef）</label>
+        <input id="project-ref" maxlength="500">
+        <label class="field-label" for="project-base-branch">基础分支</label>
+        <input id="project-base-branch" maxlength="200" placeholder="main">
+        <label class="field-label" for="project-allowed-paths">授权路径范围（JSON 字符串数组）</label>
+        <textarea id="project-allowed-paths" class="config-json" rows="3" placeholder='["src/", "test/"]'></textarea>
+        <label class="field-label" for="project-tests">测试（JSON 数组，environment: local / macos / windows）</label>
+        <textarea id="project-tests" class="config-json" rows="4" placeholder='[{"environment":"local","command":"npm test"}]'></textarea>
+        <fieldset class="project-roles"><legend>Waker 角色（留空为未配置）</legend>
+          <div class="settings-grid">
+            <label class="field-label">诊断<input id="project-role-diagnosis" maxlength="12"></label>
+            <label class="field-label">修复<input id="project-role-bugfix" maxlength="12"></label>
+            <label class="field-label">CR<input id="project-role-cr" maxlength="12"></label>
+            <label class="field-label">采集<input id="project-role-collector" maxlength="12"></label>
+            <label class="field-label">核验<input id="project-role-verifier" maxlength="12"></label>
+            <label class="field-label">通知<input id="project-role-notification" maxlength="12"></label>
+          </div>
+        </fieldset>
+        <div class="settings-checks"><label><input id="project-notifications-enabled" type="checkbox">启用通知（默认关闭）</label></div>
+        <label class="field-label" for="project-notification-recipients">通知接收人工号（JSON 字符串数组）</label>
+        <textarea id="project-notification-recipients" class="config-json" rows="2"></textarea>
+        <p class="section-hint">配置仅描述项目范围，不自动授予 push、邮件或其他权限，也不会创建自动任务；执行仍需预览确认与独立门禁。</p>
+        <p id="project-settings-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary-button">取消</button>
+        <button id="save-settings" type="button" class="primary-button">保存设置</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="login-dialog">
+    <form id="login-form" class="dialog-shell">
+      <div class="dialog-heading"><div><p class="eyebrow">Dashboard 登录</p><h2>输入控制令牌</h2></div></div>
+      <label class="field-label" for="dashboard-token">Dashboard 控制令牌</label>
+      <input id="dashboard-token" type="password" autocomplete="off" spellcheck="false" required>
+      <p class="section-hint">令牌仅用于本次登录，不在浏览器存储；服务器通过 HttpOnly Cookie 维护会话。</p>
+      <p id="login-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="login-submit" type="submit" class="primary-button">登录</button></div>
+    </form>
+  </dialog>
+
+  <div id="markdown-hover" class="markdown-hover markdown-body" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
